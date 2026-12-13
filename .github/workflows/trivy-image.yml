@@ -26,6 +26,14 @@ jobs:
       - name: Build image
         run: docker build --pull -t payflow:ci .
 
+      # pytest ne teste pas le conteneur : on verifie ici l'image livree.
+      - name: Check non-root, no shell, API answers
+        run: |
+          test "$(docker run --rm payflow:ci python -c 'import os; print(os.getuid())')" = 65532
+          if docker run --rm --entrypoint /bin/sh payflow:ci -c true; then exit 1; fi
+          docker run -d -p 8000:8000 --read-only --tmpfs /tmp --cap-drop ALL payflow:ci
+          curl -fsS --retry 10 --retry-delay 1 --retry-all-errors http://localhost:8000/health
+
       # Contrairement a trivy fs, ce scan voit aussi les paquets systeme
       # et les dependances Python transitives reellement installees.
       - name: Scan and enforce the quality gate
