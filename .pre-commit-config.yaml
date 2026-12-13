@@ -1,0 +1,8 @@
+# Premiere barriere : Gitleaks refuse un commit contenant un secret, avant le push.
+# La CI reste obligatoire : ce hook se contourne avec "git commit --no-verify".
+# Installation (une fois par clone) : pip install pre-commit, puis pre-commit install
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: 6eaad039603a4de39fddd1cf5f727391efe9974e # v8.30.0, meme version que gitleaks.yml
+    hooks:
+      - id: gitleaks
