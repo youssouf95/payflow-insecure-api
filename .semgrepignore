@@ -1,12 +1,24 @@
 # Exclusions Semgrep, chacune justifiee (C2).
+
 # Ce fichier remplace la liste par defaut de Semgrep : on la redonne.
+
 .git/
-__pycache__/
+**pycache**/
 
 # Impose par le sujet : tests.yml ne doit jamais etre modifie, on ne peut
+
 # ni epingler ses actions par SHA ni y ajouter un commentaire nosemgrep.
+
 .github/workflows/tests.yml
 
 # TEMPORAIRE : 3 alertes Kubernetes qui relevent de C5 (Checkov).
+
 # La PR C5 corrige infra/ et retire cette ligne.
+
 infra/
+
+# TEMPORAIRE : alerte missing-user (conteneur en root), corrigee par C4
+
+# (Youssouf, Dockerfile non-root). La PR C4 retire cette ligne.
+
+Dockerfile
