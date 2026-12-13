@@ -1,0 +1,14 @@
+title = "PayFlow - detection de secrets"
+
+[extend]
+useDefault = true # On garde toutes les regles officielles
+
+# Exception la plus etroite possible : il faut la bonne regle ET le bon fichier
+# ET la valeur exacte. Un autre secret dans ce fichier reste donc detecte.
+[[allowlists]]
+description = "Cle HMAC factice de tests/test_api.py : sert au test unitaire, aucun acces reel"
+targetRules = ["stripe-access-token"]
+condition = "AND"
+paths = ['''^tests/test_api\.py$''']
+regexTarget = "secret"
+regexes = ['''^sk_test_51PayFlowUnitTestMockKey00000000000000000000000000$''']
