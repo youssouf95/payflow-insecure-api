@@ -3,7 +3,7 @@
 # Ce fichier remplace la liste par defaut de Semgrep : on la redonne.
 
 .git/
-**pycache**/
+__pycache__/
 
 # Impose par le sujet : tests.yml ne doit jamais etre modifie, on ne peut
 
