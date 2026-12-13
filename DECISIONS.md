@@ -19,8 +19,15 @@
 ---
 
 ## 3. SCA — Direct vs. Transitive Dependencies & Reachability
-* **Concrete example from this repository:** *(e.g. `fastapi` → `starlette`, `requests` → `urllib3`)*
-* **Reachability assessment methodology:** *(how to verify whether a vulnerable function is actually reachable at runtime)*
+* **Concrete example from this repository:**
+  * **Direct vs transitive :** `fastapi` est une dépendance **directe** (on l'écrit dans `requirements.txt`). Elle installe `starlette`, une dépendance **transitive** (on ne l'a pas demandée). Avec `fastapi==0.109.0`, pip installait `starlette 0.35.1`, qui a 3 CVE HIGH (dont CVE-2024-47874).
+  * **Le piège :** Trivy ne lit que ce qui est écrit dans le fichier. Starlette n'y était pas, donc le scan de départ ne l'a pas vue. On l'écrit maintenant dans `requirements-prod.txt` (`starlette==1.10.0`).
+  * **Autre piège :** Trivy ne lit que `requirements.txt` et ne suit pas `-r`. On ajoute `TRIVY_FILE_PATTERNS` dans `trivy-fs.yml` pour qu'il lise aussi `requirements-prod.txt`.
+* **Reachability assessment methodology:**
+  * **Question posée :** est-ce que notre code appelle vraiment le paquet vulnérable ?
+  * **`urllib3` (7 HIGH) :** c'est une dépendance de `requests`. On a cherché `import requests` dans `app/` : aucun résultat. La faille est donc **inatteignable**, et on a retiré les deux paquets. Même chose pour `python-multipart` et `jinja2` : l'appli ne reçoit et ne renvoie que du JSON.
+  * **`starlette` :** **atteignable**, car chaque requête HTTP passe par Starlette. On l'a donc mise à jour.
+  * **Résultat :** 28 CVE (12 HIGH) → 0 CVE. Aucune exception n'a été nécessaire dans `.trivyignore`.
 
 ---
 
