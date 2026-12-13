@@ -25,7 +25,10 @@ def test_command_substitution_is_rejected():
 
 
 def test_yaml_python_object_is_rejected():
-    # Avant : yaml.Loader construisait l'objet Python et executait la commande.
-    payload = "!!python/object/apply:os.system ['echo pwned']"
+    # Avant : yaml.Loader executait la commande et renvoyait sa sortie (200).
+    # On utilise check_output dans un dict : avec os.system, le code renvoie 0
+    # (pas un dict), l'ancienne API repondait donc 400 APRES avoir execute la commande.
+    payload = "cmd: !!python/object/apply:subprocess.check_output [['echo', 'pwned']]"
     response = client.post("/webhooks/parse-config", json={"config_yaml": payload})
     assert response.status_code == 400
+    assert "pwned" not in response.text
