@@ -51,7 +51,7 @@ def test_invoice_cache_etag_format():
     assert response.status_code == 200
     data = response.json()
     assert data["invoice_id"] == "INV-2026-01"
-    expected_etag = hashlib.md5(b"INV-2026-01:339.4:EUR").hexdigest()
+    expected_etag = hashlib.md5(b"INV-2026-01:339.4:EUR").hexdigest()  # nosemgrep: python.lang.security.insecure-hash-algorithms-md5.insecure-hash-algorithm-md5
     assert len(data["etag"]) == 32
     assert data["etag"] == expected_etag
 
