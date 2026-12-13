@@ -10,7 +10,7 @@ RUN apt-get update && apt-get install -y \
     netcat-openbsd \
     vim
 
-COPY requirements.txt .
+COPY requirements.txt requirements-prod.txt ./
 RUN pip install -r requirements.txt
 
 # Copies the entire repository (including .git, infra, tests) without .dockerignore
