@@ -1,0 +1,40 @@
+name: Checkov (IaC)
+
+on:
+    push:
+        branches: ['**']
+    pull_request:
+        branches: ['main']
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    checkov:
+        name: Terraform et Kubernetes (infra/)
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            security-events: write
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Scan infra/ and enforce the quality gate
+              uses: bridgecrewio/checkov-action@172e92467db810283fc976574dcdd08a704bc432 # v12.3151.0
+              with:
+                  directory: infra/
+                  framework: terraform,kubernetes
+                  soft_fail: false
+                  output_format: cli,sarif
+                  output_file_path: console,checkov.sarif
+
+            - name: Upload SARIF to GitHub code scanning
+              if: always() && hashFiles('checkov.sarif') != ''
+              uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+              with:
+                  sarif_file: checkov.sarif
+                  category: checkov
