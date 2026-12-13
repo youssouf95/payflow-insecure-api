@@ -1,33 +1,33 @@
 name: TruffleHog
 
 on:
-    push:
-        branches: ['**']
-    pull_request:
-        branches: ['main']
-    workflow_dispatch:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
 
 permissions:
-    contents: read
+  contents: read
 
 jobs:
-    trufflehog:
-        name: Secrets verifies (tout l'historique)
-        runs-on: ubuntu-latest
-        steps:
-            - name: Checkout repository
-              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  fetch-depth: 0 # Tout l'historique : un secret supprime reste dans les anciens commits
-                  persist-credentials: false
+  trufflehog:
+    name: Secrets verifies (tout l'historique)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # Tout l'historique : un secret supprime reste dans les anciens commits
+          persist-credentials: false
 
-            # @main est impose par le sujet (les autres actions sont epinglees par SHA).
-            - name: Scan verified secrets
-              # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
-              uses: trufflesecurity/trufflehog@main
-              with:
-                  head: HEAD # Sans cela, l'action ne scanne que les nouveaux commits
-                  # --only-verified : bloque seulement si le secret est encore actif.
-                  # --fail est deja ajoute par l'action : le repeter provoque l'erreur
-                  # "flag 'fail' cannot be repeated".
-                  extra_args: --only-verified
+      # @main est impose par le sujet (les autres actions sont epinglees par SHA).
+      - name: Scan verified secrets
+        # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
+        uses: trufflesecurity/trufflehog@main
+        with:
+          head: HEAD # Sans cela, l'action ne scanne que les nouveaux commits
+          # --only-verified : bloque seulement si le secret est encore actif.
+          # --fail est deja ajoute par l'action : le repeter provoque l'erreur
+          # "flag 'fail' cannot be repeated".
+          extra_args: --only-verified
