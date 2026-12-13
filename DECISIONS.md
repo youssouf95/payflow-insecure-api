@@ -13,6 +13,7 @@
 ---
 
 ## 2. SAST — False Positive Requalification (`app/main.py`)
+* **Endpoint & Semgrep Rule ID:** `GET /invoices/{invoice_id}/etag` dans `app/main.py`. Règle officielle : `python.lang.security.insecure-hash-algorithms-md5.insecure-hash-algorithm-md5`.
 * **Source → Sink Analysis & Business Rationale:**
   * **Ce que Semgrep signale :** MD5 est un algorithme cassé. On sait créer deux contenus qui donnent la même empreinte (collision).
   * **Pourquoi ce n'est pas une faille ici :** MD5 ne protège rien. Il sert seulement à créer un ETag, une étiquette de cache HTTP qui indique si la facture a changé. Ce n'est ni un mot de passe, ni une signature. Les données hachées (numéro, montant, devise) ne sont pas secrètes.
