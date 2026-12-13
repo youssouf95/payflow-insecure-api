@@ -33,6 +33,8 @@
   * **Question posée :** est-ce que notre code appelle vraiment le paquet vulnérable ?
   * **`urllib3` (7 HIGH) :** c'est une dépendance de `requests`. On a cherché `import requests` dans `app/` : aucun résultat. La faille est donc **inatteignable**, et on a retiré les deux paquets. Même chose pour `python-multipart` et `jinja2` : l'appli ne reçoit et ne renvoie que du JSON.
   * **`starlette` :** **atteignable**, car chaque requête HTTP passe par Starlette. On l'a donc mise à jour.
+    * **Piège des frameworks (Log4Shell) :** une appli peut utiliser une bibliothèque sans l'importer elle-même, via son framework. Ici, Starlette sait utiliser `python-multipart` (formulaires) et `jinja2` (pages HTML), mais en import optionnel. Nos routes n'ont ni formulaire (`Form`, `File`) ni page HTML, et ces deux paquets ne sont plus installés (absents des 15 paquets de l'image).
+  * **Code Drift :** cette analyse n'est vraie qu'aujourd'hui. Si quelqu'un ajoute un formulaire, FastAPI exigera `python-multipart` : le paquet reviendra dans `requirements-prod.txt`, Trivy fs le scannera, et il faudra refaire l'analyse.
   * **Résultat :** 28 CVE (12 HIGH) → 0 CVE. Aucune exception n'a été nécessaire dans `.trivyignore`.
 
 ---
