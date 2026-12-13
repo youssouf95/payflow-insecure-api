@@ -46,6 +46,15 @@ EXPLOITABILITY_SCORES = {
     "UNREACHABLE": 0,
 }
 
+# Bareme du sujet : (score minimal, priorite, SLA, action), du plus urgent au moins urgent
+PRIORITIES = [
+    (18, "P0", "< 24h", "Corriger immédiatement"),
+    (12, "P1", "7 jours", "Corriger dans la semaine"),
+    (6, "P2", "30 jours", "Planifier la correction"),
+    (2, "P3", "90 jours", "Corriger à la prochaine mise à jour"),
+    (0, "P4", "Clôturé", "Aucune action : risque négligeable"),
+]
+
 BASE_DIR = Path(__file__).parent
 MOCK_INPUT_FILE = BASE_DIR / "vuln_export.json"
 TRIVY_JSON_FILE = BASE_DIR / "trivy_initial_report.json"
@@ -130,15 +139,37 @@ def parse_trivy_report(
     ]
 
 
+def lookup(table: Dict[str, int], vuln: Dict[str, Any], field: str) -> int:
+    """Une valeur inconnue arrete le script : la deviner fausserait la priorite."""
+    value = vuln[field]
+    if value not in table:
+        raise ValueError(f"{vuln['cve_id']} : {field} inconnu ({value}), attendu : {list(table)}")
+    return table[value]
+
+
 def evaluate_vulnerability(vuln: Dict[str, Any]) -> Dict[str, Any]:
-    """
-    TODO:
-    1. Look up ctx_score, sev_score, and exp_score from the lookup tables above.
-    2. Calculate total_score = ctx_score * sev_score * exp_score.
-    3. Assign `priority` (P0..P4), `sla`, and `action` according to the risk matrix.
-    4. Return an enriched dictionary ready for sorting and Markdown reporting.
-    """
-    raise NotImplementedError("Implement evaluate_vulnerability() for Track 6!")
+    """Score = contexte x severite x exploitabilite, puis priorite, SLA et action."""
+    ctx_score = lookup(ASSET_CONTEXT_SCORES, vuln, "asset_context")
+    sev_score = lookup(SEVERITY_SCORES, vuln, "severity")
+    exp_score = lookup(EXPLOITABILITY_SCORES, vuln, "exploitability")
+    score = ctx_score * sev_score * exp_score
+
+    # Premier seuil atteint, en partant du plus urgent
+    priority, sla, action = next(rest for minimum, *rest in PRIORITIES if score >= minimum)
+    if exp_score == 0:
+        # Inatteignable aujourd'hui seulement : un changement de code peut rouvrir le risque
+        action = "Aucune action : inatteignable. À réévaluer si le code utilise la fonction vulnérable"
+
+    return {
+        **vuln,
+        "ctx_score": ctx_score,
+        "sev_score": sev_score,
+        "exp_score": exp_score,
+        "score": score,
+        "priority": priority,
+        "sla": sla,
+        "action": action,
+    }
 
 
 def generate_markdown_report(
