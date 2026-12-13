@@ -1,0 +1,31 @@
+name: Gitleaks
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gitleaks:
+    name: Secrets statiques (tout l'historique)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # Tout l'historique : un secret supprime reste dans les anciens commits
+          persist-credentials: false
+
+      # gitleaks-action ne scanne que les nouveaux commits lors d'un push.
+      # On lance donc Gitleaks directement, sur toutes les branches (--all).
+      # --redact : les secrets trouves n'apparaissent pas dans les logs publics.
+      - name: Scan Git history
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo:ro" -w /repo \
+            zricethezav/gitleaks@sha256:691af3c7c5a48b16f187ce3446d5f194838f91238f27270ed36eef6359a574d9 \
+            git --log-opts=--all --redact --verbose --no-banner .
