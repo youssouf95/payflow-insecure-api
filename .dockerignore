@@ -1,0 +1,13 @@
+# Rien de tout cela ne sert a executer l'API.
+.git/
+.github/
+infra/
+tests/
+triage/
+.env
+.env.*
+.venv/
+venv/
+**/__pycache__/
+*.db
+*.md

@@ -42,10 +42,14 @@
 ## 4. Container Hardening — Before vs. After
 | Metric | Initial `Dockerfile` (Vulnerable) | Hardened `Dockerfile` (Multi-Stage / Non-Root) |
 | :--- | :---: | :---: |
-| **Image Size (MB)** | *(fill in)* | *(fill in)* |
-| **Runtime User (`UID`)** | `root (0)` | *(fill in)* |
-| **Shell / `curl` / `nc` Present** | Yes | *(fill in)* |
-| **Trivy `HIGH` / `CRITICAL` CVEs** | *(fill in)* | *(fill in)* |
+| **Image Size (MB)** | 1235 | 168 |
+| **Runtime User (`UID`)** | `root (0)` | `65532` |
+| **Shell / `curl` / `nc` Present** | Yes | No |
+| **Trivy `HIGH` / `CRITICAL` CVEs** | 497 / 5 (183 corrigeables) | 47 / 0 (**0 corrigeable**) |
+
+* **Choix :** `python:3.12-slim` durcie, car c'est la version de Python testée par `tests.yml`. Lors de notre essai, la distroless Debian 12 utilisait Python 3.11 et gardait 48 HIGH corrigeables.
+* **Sans shell :** une injection avec `shell=True` échoue (`FileNotFoundError`).
+* **Limites :** 47 HIGH n'ont pas encore de correctif Debian. Le shell reste dans une couche inférieure de l'image, mais il est inaccessible dans le conteneur.
 
 ---
 
