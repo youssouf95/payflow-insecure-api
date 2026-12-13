@@ -16,9 +16,3 @@ __pycache__/
 # La PR C5 corrige infra/ et retire cette ligne.
 
 infra/
-
-# TEMPORAIRE : alerte missing-user (conteneur en root), corrigee par C4
-
-# (Youssouf, Dockerfile non-root). La PR C4 retire cette ligne.
-
-Dockerfile
