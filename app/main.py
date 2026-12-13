@@ -1,5 +1,6 @@
 import hashlib
-import subprocess
+import re
+
 import yaml
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
@@ -9,6 +10,12 @@ from app.database import get_connection, init_db
 
 app = FastAPI(title=APP_NAME, version=APP_VERSION)
 init_db()
+
+# Nom d'hote RFC 1123 : lettres, chiffres, tirets et points, 253 caracteres max.
+HOSTNAME_PATTERN = re.compile(
+    r"(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*"
+)
 
 
 class WebhookConfigPayload(BaseModel):
@@ -36,10 +43,11 @@ def list_merchant_transactions(merchant_id: str):
 
 @app.get("/diagnostics/check-host")
 def check_partner_host(host: str):
-    # Executes shell command directly with unsanitized query parameter (Command Injection)
-    cmd = f"echo Host check queued for {host}"
-    output = subprocess.check_output(cmd, shell=True, text=True)
-    return {"host": host, "status": "checked", "detail": output.strip()}
+    # Plus de shell : le "echo" ne faisait que recopier le texte, on le construit
+    # en Python. Le nom d'hote est aussi valide (liste blanche RFC 1123).
+    if not HOSTNAME_PATTERN.fullmatch(host):
+        raise HTTPException(status_code=400, detail="Invalid host name")
+    return {"host": host, "status": "checked", "detail": f"Host check queued for {host}"}
 
 
 @app.post("/webhooks/parse-config")
