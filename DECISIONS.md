@@ -13,8 +13,13 @@
 ---
 
 ## 2. SAST — False Positive Requalification (`app/main.py`)
-* **Endpoint & Semgrep Rule ID:** `GET /invoices/{invoice_id}/etag`, règle officielle `python.lang.security.insecure-hash-algorithms-md5.insecure-hash-algorithm-md5` (`app/main.py`).
-* **Source → Sink Analysis & Business Rationale:** la source n'est pas un secret : l'empreinte porte sur `invoice_id:amount:currency`, des données déjà renvoyées au client. Le sink `hashlib.md5` produit un ETag de cache HTTP, ni mot de passe, ni signature, ni contrôle d'intégrité. Une collision ferait au pire servir une version en cache. Le contrat CDN (32 caractères hexadécimaux) est imposé par `test_invoice_cache_etag_format` : passer à SHA-256 casserait le test. Décision : `usedforsecurity=False` + `# nosemgrep` limité à cette seule règle, avec justification, validateurs et date de revue (14/06/2027). Les 3 vraies failles (SQL, commande, YAML) sont corrigées et rejouées par `tests/test_security.py`.
+* **Source → Sink Analysis & Business Rationale:**
+  * **Ce que Semgrep signale :** MD5 est un algorithme cassé. On sait créer deux contenus qui donnent la même empreinte (collision).
+  * **Pourquoi ce n'est pas une faille ici :** MD5 ne protège rien. Il sert seulement à créer un ETag, une étiquette de cache HTTP qui indique si la facture a changé. Ce n'est ni un mot de passe, ni une signature. Les données hachées (numéro, montant, devise) ne sont pas secrètes.
+  * **Risque réel :** une collision ferait au pire afficher une ancienne version en cache. Aucune donnée ne fuit et aucun accès n'est obtenu.
+  * **Pourquoi on garde MD5 :** le CDN attend un ETag de 32 caractères, et le test `test_invoice_cache_etag_format` l'impose. Passer à SHA-256 casserait le test.
+  * **Ce qu'on a fait :** `# nosemgrep` désactive seulement cette règle, sur cette seule ligne, avec une justification, les validateurs et une date de revue (13/06/2027).
+  * **Les 3 vraies failles** (SQL, commande, YAML) sont corrigées, et `tests/test_security.py` vérifie que les attaques ne marchent plus.
 
 ---
 
