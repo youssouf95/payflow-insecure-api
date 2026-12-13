@@ -1,0 +1,6 @@
+# Dependances de l'application uniquement (image Docker, C4).
+fastapi==0.168.0
+# Transitive de FastAPI, ecrite ici pour que Trivy la voie et pour fixer sa version.
+starlette==1.10.0
+uvicorn==0.56.0
+PyYAML==6.0.4
