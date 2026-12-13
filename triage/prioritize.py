@@ -172,32 +172,117 @@ def evaluate_vulnerability(vuln: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def count_priorities(results: List[Dict[str, Any]]) -> Dict[str, int]:
+    """Nombre de CVE par priorite, avec les zeros : {"P0": 2, "P1": 0, ...}."""
+    return {name: sum(r["priority"] == name for r in results) for _, name, _, _ in PRIORITIES}
+
+
+def ranking_table(results: List[Dict[str, Any]]) -> List[str]:
+    lines = [
+        "| Priorité | CVE | Paquet | Actif | Sévérité | CVSS | Contexte × Sévérité × Exploitabilité | SLA | Action |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for r in results:
+        cvss = "–" if r["cvss_score"] is None else r["cvss_score"]
+        lines.append(
+            f"| **{r['priority']}** | {r['cve_id']} | {r['package']} {r['installed_version']} | {r['asset_name']} "
+            f"| {r['severity']} | {cvss} | {r['ctx_score']} × {r['sev_score']} × {r['exp_score']} = **{r['score']}** "
+            f"| {r['sla']} | {r['action']} |"
+        )
+    return lines
+
+
+def common_cves_table(mock_results: List[Dict[str, Any]], trivy_results: List[Dict[str, Any]]) -> List[str]:
+    """Les CVE presentes dans les deux sources, avec le calcul de chacune."""
+    trivy_by_cve = {r["cve_id"]: r for r in trivy_results}
+    lines = [
+        "| CVE | Paquet | Mock : calcul | Mock | Trivy : calcul | Trivy |",
+        "|---|---|---|---|---|---|",
+    ]
+    for m in mock_results:
+        t = trivy_by_cve.get(m["cve_id"])
+        if t:
+            lines.append(
+                f"| {m['cve_id']} | {m['package']} "
+                f"| {m['ctx_score']} × {m['sev_score']} × {m['exp_score']} = {m['score']} | **{m['priority']}** "
+                f"| {t['ctx_score']} × {t['sev_score']} × {t['exp_score']} = {t['score']} | **{t['priority']}** |"
+            )
+    return lines
+
+
 def generate_markdown_report(
     mock_results: List[Dict[str, Any]],
     trivy_results: List[Dict[str, Any]],
     output_path: Path,
 ) -> None:
-    """
-    TODO:
-    Generate `triage/report_p0_p4.md` containing 3 sections:
-    1. Comparative Summary (P0, P1, P2, P3, P4 counts: Enriched Mock vs. Real Trivy SCA).
-    2. Detailed Ranking — Enriched Mock Dataset (`vuln_export.json`) sorted by descending score.
-    3. Detailed Ranking — Real Trivy SCA Output (`payflow-insecure-api`) sorted by descending score.
-    """
-    raise NotImplementedError("Implement generate_markdown_report() for Track 6!")
+    """Ecrit le rapport comparatif. Aucune date generee : meme entree, meme rapport."""
+    mock_counts = count_priorities(mock_results)
+    trivy_counts = count_priorities(trivy_results)
+
+    lines = [
+        "# Triage des vulnérabilités P0 à P4 : mock enrichi et Trivy réel",
+        "",
+        "Rapport généré par `triage/prioritize.py`. Ne pas le modifier à la main.",
+        "",
+        "**Score = Contexte de l'actif (1 à 3) × Sévérité (1 à 3) × Exploitabilité réelle (0 à 3)**",
+        "",
+        "## 1. Comparaison",
+        "",
+        f"| Priorité | SLA | Mock enrichi ({len(mock_results)}) | Trivy réel ({len(trivy_results)}) |",
+        "|---|---|---|---|",
+        *[f"| **{name}** | {sla} | {mock_counts[name]} | {trivy_counts[name]} |" for _, name, sla, _ in PRIORITIES],
+        "",
+        "### Ce qui manque à un scanner brut",
+        "",
+        "| Métadonnée | Mock enrichi | Trivy brut | Valeur retenue pour Trivy | Conséquence |",
+        "|---|---|---|---|---|",
+        "| Contexte de l'actif | Fourni | Absent | `INTERNET_FACING_CRITICAL` (3) | Le pire cas est supposé pour toutes les CVE |",
+        "| Exploitation (CISA KEV, PoC) | Fournie | Absente | `NO_KNOWN_EXPLOIT` (1) | Score limité à 9 : ni P0 ni P1 possible |",
+        "| Atteignabilité (*reachability*) | Fournie | Absente | Non évaluée | Aucun P4 par inatteignabilité |",
+        "",
+        "Zéro P0 côté Trivy ne prouve donc pas l'absence de danger : l'information pour en décider manque.",
+        "",
+        "### Les CVE communes aux deux sources",
+        "",
+        *common_cves_table(mock_results, trivy_results),
+        "",
+        "L'écart vient des trois facteurs : l'actif touché, la sévérité retenue par chaque source et l'exploitation connue.",
+        "",
+        "## 2. Classement du mock enrichi",
+        "",
+        *ranking_table(mock_results),
+        "",
+        "## 3. Classement du scan Trivy réel",
+        "",
+        *ranking_table(trivy_results),
+        "",
+        "## 4. Limites",
+        "",
+        "- **CVSS brut :** il mesure la gravité théorique, pas le risque. Un CVSS de 10.0 inatteignable sort en P4.",
+        "- **Niveau de sévérité :** on suit celui du scanner. Il peut venir du CVSS v4 alors que la colonne CVSS affiche le v3.",
+        "- **Dépendances transitives :** Trivy lit `requirements.txt`. Starlette, installée par FastAPI, n'y figure pas "
+        "et n'apparaît donc pas dans le scan réel.",
+        "- **Mock et sources officielles (vérifié le 13/12/2026) :** CVE-2024-24762 et CVE-2024-47874 sont marquées CISA KEV "
+        "dans le mock, mais absentes du catalogue CISA 2026.12.11. CVE-2023-35116 est notée 9.8 dans le mock, contre 4.7 au NVD, "
+        "où elle est contestée. Le mock est conservé tel quel, car il sert de scénario.",
+        "",
+    ]
+    output_path.write_text("\n".join(lines), encoding="utf-8", newline="\n")
 
 
 def main() -> None:
     mock_raw = load_mock_vulnerabilities(MOCK_INPUT_FILE)
     mock_results = [evaluate_vulnerability(v) for v in mock_raw]
-    mock_results.sort(key=lambda r: (r["score"], r.get("cvss_score", 0)), reverse=True)
+    mock_results.sort(key=lambda r: (r["score"], r["cvss_score"] or 0), reverse=True)
 
     trivy_raw = parse_trivy_report(TRIVY_JSON_FILE, TRIVY_SARIF_FILE)
     trivy_results = [evaluate_vulnerability(v) for v in trivy_raw]
-    trivy_results.sort(key=lambda r: (r["score"], r.get("cvss_score", 0)), reverse=True)
+    trivy_results.sort(key=lambda r: (r["score"], r["cvss_score"] or 0), reverse=True)
 
     print(f"\n[Mock]  {len(mock_results)} vulnerabilities triaged.")
+    print("        " + "  ".join(f"{k}={v}" for k, v in count_priorities(mock_results).items()))
     print(f"[Trivy] {len(trivy_results)} real SCA vulnerabilities triaged.")
+    print("        " + "  ".join(f"{k}={v}" for k, v in count_priorities(trivy_results).items()))
 
     generate_markdown_report(mock_results, trivy_results, OUTPUT_REPORT)
     print(f"\nComparative report generated successfully: {OUTPUT_REPORT}")
