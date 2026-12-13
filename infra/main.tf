@@ -67,8 +67,9 @@ resource "google_sql_database_instance" "payflow_db" {
   deletion_protection = true
 
   settings {
-    tier = "db-f1-micro"
-
+    tier    = "db-f1-micro"
+    edition = "ENTERPRISE"
+    
     ip_configuration {
       ipv4_enabled    = false
       private_network = "projects/payflow-fintech-prod/global/networks/default"
