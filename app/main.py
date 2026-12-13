@@ -84,6 +84,6 @@ def get_invoice_cache_etag(invoice_id: str):
     raw_cache_key = f"{row['invoice_id']}:{row['amount']}:{row['currency']}"
     # Faux positif assume : l'ETag sert au cache HTTP, pas a la securite (pas de
     # mot de passe, pas de signature). Le CDN impose 32 caracteres hexadecimaux.
-    # Valide par Youssouf et Dayen le 14/12/2026, a revoir le 14/06/2027.
-    etag = hashlib.md5(raw_cache_key.encode("utf-8"), usedforsecurity=False).hexdigest()  # nosemgrep: python.lang.security.insecure-hash-algorithms-md5.insecure-hash-algorithm-md5
+    # Valide par Youssouf et Dayen le 13/12/2026, a revoir le 13/06/2027.
+    etag = hashlib.md5(raw_cache_key.encode("utf-8")).hexdigest()  # nosemgrep: python.lang.security.insecure-hash-algorithms-md5.insecure-hash-algorithm-md5
     return {"invoice_id": invoice_id, "etag": etag}
