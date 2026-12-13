@@ -23,6 +23,7 @@ jobs:
 
       # @main est impose par le sujet (les autres actions sont epinglees par SHA).
       - name: Scan verified secrets
+        # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         uses: trufflesecurity/trufflehog@main
         with:
           head: HEAD # Sans cela, l'action ne scanne que les nouveaux commits
