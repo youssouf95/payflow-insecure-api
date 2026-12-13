@@ -24,7 +24,7 @@ Objectives (Track 6):
 
 import json
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 ASSET_CONTEXT_SCORES = {
     "INTERNET_FACING_CRITICAL": 3,
@@ -58,24 +58,76 @@ def load_mock_vulnerabilities(path: Path) -> List[Dict[str, Any]]:
         return json.load(f)
 
 
+def cvss_v3_score(vuln: Dict[str, Any]) -> Optional[float]:
+    """Score CVSS v3 d'une CVE Trivy : NVD en priorite (reference commune), sinon une autre source."""
+    sources = vuln.get("CVSS") or {}
+    for name in ["nvd", *sorted(sources)]:
+        score = sources.get(name, {}).get("V3Score")
+        if score is not None:
+            return float(score)
+    return None
+
+
+def parse_trivy_json(report: Dict[str, Any]) -> List[Dict[str, Any]]:
+    findings = []
+    for result in report.get("Results") or []:
+        # Trivy omet la cle "Vulnerabilities" quand une cible est saine
+        for vuln in result.get("Vulnerabilities") or []:
+            findings.append({
+                "cve_id": vuln["VulnerabilityID"],
+                "package": vuln["PkgName"],
+                "installed_version": vuln["InstalledVersion"],
+                "severity": vuln["Severity"],
+                "cvss_score": cvss_v3_score(vuln),
+            })
+    return findings
+
+
+def parse_trivy_sarif(report: Dict[str, Any]) -> List[Dict[str, Any]]:
+    findings = []
+    for run in report.get("runs") or []:
+        rules = {rule["id"]: rule for rule in run["tool"]["driver"].get("rules") or []}
+        for result in run.get("results") or []:
+            props = rules[result["ruleId"]]["properties"]
+            # SARIF n'a pas de champ paquet : Trivy l'ecrit dans le message ("Package: jinja2")
+            lines = result["message"]["text"].splitlines()
+            fields = dict(line.split(": ", 1) for line in lines if ": " in line)
+            score = props.get("security-severity")
+            findings.append({
+                "cve_id": result["ruleId"],
+                "package": fields.get("Package", "inconnu"),
+                "installed_version": fields.get("Installed Version", "inconnue"),
+                "severity": next((tag for tag in props["tags"] if tag in SEVERITY_SCORES), "UNKNOWN"),
+                "cvss_score": float(score) if score is not None else None,
+            })
+    return findings
+
+
 def parse_trivy_report(
     trivy_json_path: Path,
     trivy_sarif_path: Path,
     default_asset: str = "payflow-insecure-api",
     default_context: str = "INTERNET_FACING_CRITICAL",
 ) -> List[Dict[str, Any]]:
-    """
-    TODO:
-    Parse the real Trivy SCA report generated in Track 3:
-    - If `trivy_json_path` exists (`trivy fs --format json`), extract for each CVE:
-      `VulnerabilityID`, `PkgName`, `InstalledVersion`, `Severity`, and CVSS v3 score (if available).
-    - Otherwise, if `trivy_sarif_path` exists (SARIF format), extract `ruleId` and severity
-      from `runs[].results[]` and `runs[].tool.driver.rules[]`.
-    - Attach `asset_name = default_asset`, `asset_context = default_context`, and
-      `exploitability = "NO_KNOWN_EXPLOIT"` (or enrich with CISA KEV / reachability metadata).
-    - Return a normalized list matching the schema of `vuln_export.json`.
-    """
-    raise NotImplementedError("Implement parse_trivy_report() to ingest your real Trivy SCA output!")
+    """Lit le rapport Trivy (JSON, sinon SARIF) et le ramene au format de vuln_export.json."""
+    if trivy_json_path.exists():
+        findings = parse_trivy_json(json.loads(trivy_json_path.read_text(encoding="utf-8")))
+    elif trivy_sarif_path.exists():
+        findings = parse_trivy_sarif(json.loads(trivy_sarif_path.read_text(encoding="utf-8")))
+    else:
+        # Sans rapport on s'arrete : "0 vulnerabilite" serait un faux vert
+        raise FileNotFoundError(f"Aucun rapport Trivy : {trivy_json_path} ou {trivy_sarif_path}")
+
+    # Trivy ne connait ni l'exposition de l'actif ni l'exploitation reelle : valeurs par defaut
+    return [
+        {
+            **finding,
+            "asset_name": default_asset,
+            "asset_context": default_context,
+            "exploitability": "NO_KNOWN_EXPLOIT",
+        }
+        for finding in findings
+    ]
 
 
 def evaluate_vulnerability(vuln: Dict[str, Any]) -> Dict[str, Any]:
