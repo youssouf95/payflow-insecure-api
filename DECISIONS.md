@@ -1,14 +1,18 @@
 # 📑 Security Architecture Decisions & Triage Log (`payflow-insecure-api`)
 
-**Author(s):** *(Your Name(s))*  
+**Author(s):** Youssouf Hassane (`youssouf95`), Dayen Romdhane (`dayenrr`)  
 **Target Length:** 1 page maximum — concise, factual, and technical.
 
 ---
 
 ## 1. Secret Management — Gitleaks, TruffleHog & Revocation
-* **Secrets purged via `git-filter-repo`:** *(list cleaned files/commits in `.env` and `app/config.py`)*
-* **TruffleHog active verification proof (temporary live secret + revocation):** *(document the temporary zero-privilege secret tested, verified detection, immediate revocation, return to `0 verified`, and why revocation always takes priority over history rewriting)*
-* **`.gitleaks.toml` allowlist rationale:** *(justify scoping the allowlist strictly to the test fixture in `tests/test_api.py`)*
+* **Secrets purged via `git-filter-repo`:** le fichier `.env` est retiré de tous les commits, et les 2 clés en dur de `app/config.py` sont remplacées par `REMOVED`. L'appli lit maintenant ses secrets dans des variables d'environnement.
+  * **Pourquoi purger :** un commit avait déjà supprimé `.env`, mais Git garde les anciens commits. Le secret restait donc lisible dans l'historique.
+  * **Résultat :** Gitleaks passe de 5 secrets à 0 sur tout l'historique (`fetch-depth: 0`) : 4 purgés, 1 fausse clé de test exclue. Les clés AWS du `.env` n'étaient signalées par aucun des deux outils : on les a trouvées en lisant le fichier.
+* **TruffleHog active verification proof (temporary live secret + revocation):** un token GitHub temporaire, sans aucune permission, testé en local et jamais poussé.
+  * **Token actif :** `verified_secrets: 1`, code 183. **Même token révoqué :** `verified_secrets: 0`, code 0 (captures dans la PR 2).
+  * **La révocation passe avant la purge :** la purge ne touche que notre dépôt. Les forks, les clones et les anciens commits peuvent garder une copie. Un secret révoqué ne sert plus à rien, même s'il a été copié.
+* **`.gitleaks.toml` allowlist rationale:** la clé de `tests/test_api.py` est fausse et sert au test HMAC. L'exception exige la bonne règle, le bon fichier **et** la valeur exacte : un autre secret dans ce fichier reste bloqué.
 
 ---
 
@@ -54,4 +58,9 @@
 ---
 
 ## 5. Automated Risk Triage — Real Trivy Export vs. Enriched Mock Dataset
-* **Raw Trivy output vs. P0–P4 Risk Matrix:** *(explain what metadata a raw SCA scanner lacks — asset exposure, CISA KEV status, code reachability — and why a CVSS 9.8/10.0 `UNREACHABLE` CVE drops to `P4` while an actively exploited CVE escalates to `P0`)*
+* **Raw Trivy output vs. P0–P4 Risk Matrix:** Score = Contexte × Sévérité × Exploitabilité.
+  * **Ce qui manque à Trivy :** il connaît la sévérité, mais pas l'exposition de l'actif, ni l'exploitation réelle (CISA KEV), ni l'atteignabilité.
+  * **Conséquence :** sans preuve d'exploitation, on retient 1 pour ce facteur. Le score maximal est donc 3 × 3 × 1 = 9, sous le seuil de P1 (12). Les 28 CVE réelles donnent 12 P2 et 16 P3. Zéro P0 ne veut pas dire zéro danger : l'information manque.
+  * **CVSS 9.8 → P4 :** CVE-2023-35116 est inatteignable, son exploitabilité vaut 0 : 2 × 3 × 0 = **0**. À réévaluer si le code change.
+  * **Exploitée → P0 :** CVE-2024-24762 touche un actif exposé à Internet et le mock la dit exploitée : 3 × 3 × 3 = **27**, à corriger en moins de 24 h. Trivy seul la classe P2 (score 6).
+  * **Limite :** le mock est un scénario. Cette CVE n'est pas dans le vrai catalogue CISA KEV (vérifié le 13/12/2026).
