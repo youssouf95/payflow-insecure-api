@@ -1,0 +1,49 @@
+name: Trivy Image (conteneur)
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trivy-image:
+    name: Image Docker
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # Pour envoyer le SARIF dans Security > Code scanning
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build image
+        run: docker build --pull -t payflow:ci .
+
+      # Contrairement a trivy fs, ce scan voit aussi les paquets systeme
+      # et les dependances Python transitives reellement installees.
+      - name: Scan and enforce the quality gate
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: payflow:ci
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true # Bloque seulement ce qu'on peut corriger
+          format: sarif
+          output: trivy-image.sarif
+          limit-severities-for-sarif: true
+          exit-code: "1"
+          version: v0.77.0
+
+      - name: Upload SARIF to GitHub code scanning
+        if: always() && hashFiles('trivy-image.sarif') != ''
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: trivy-image.sarif
+          category: trivy-image
